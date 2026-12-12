@@ -2,7 +2,7 @@ name: Set up workflow helpers
 description: Make the Bun scripts shipped with this workflow revision available to the job.
 inputs:
   releaseDependencies:
-    description: install the locked Handlebars runtime for the release helpers
+    description: install the locked dependencies for the release helpers
     default: 'false'
 runs:
   using: composite

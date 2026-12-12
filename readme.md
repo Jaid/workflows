@@ -214,7 +214,7 @@ on:
     inputs:
       amount:
         type: choice
-        options: [patch, minor, major]
+        options: [patch, minor, major, jump]
         default: patch
 jobs:
   bump:
@@ -226,7 +226,9 @@ jobs:
       updateFiles: true
 ```
 
-On `releaseBranch` (default `main`), this bumps the highest stable `vX.Y.Z` or `X.Y.Z` tag, starting at `0.0.0` when none exists. `#major`, `#minor`, `#patch` and `#none` in commit messages since the last tag override `bumpAmount` in that priority order. With `updateFiles: true`, an existing root `package.json` version is committed before the tag; the branch and tag are pushed atomically. A moved branch fails the run rather than rebasing a release onto a different commit.
+On `releaseBranch` (default `main`), this bumps the highest stable `vX.Y.Z` or `X.Y.Z` tag. Without a stable tag, it starts from the root `package.json` version if `updateFiles: true` and a version is present, otherwise `0.0.0`. With `updateFiles: true`, the workflow commits the updated manifest before tagging and pushes the branch and tag atomically. A moved branch fails the run rather than rebasing a release onto a different commit.
+
+`jump` selects a minor bump for `0.x` (`0.9.4 → 0.10.0`) and a major bump otherwise (`2.9.4 → 3.0.0`). Standard SemVer prerelease rules apply to an initial manifest version (`1.0.0-rc.1 → 1.0.0`). `#major`, `#jump`, `#minor`, `#patch` and `#none` in commit messages since the last stable tag override `bumpAmount` in that priority order.
 
 `releaseTitle` and `releaseBody` are Handlebars templates with `repo.owner`, `repo.name`, `repo.slug`, `repo.url`, `oldTag` and `newTag`. `makeLatest` accepts `'true'`, `'false'` or `'legacy'`. The workflow creates or updates the GitHub release and sends a `bumped` repository dispatch. Its payload has the same fields as the workflow outputs: `oldTag`, `newTag`, `newSemver`, `releaseId`, `releaseUrl`, `releaseTitle` and `releaseBody`.
 
