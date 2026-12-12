@@ -4,20 +4,20 @@ import os from 'node:os'
 import path from 'node:path'
 import {bumpVersion, prepareRelease} from '../src/release.ts'
 
-test('jump selects the highest bump within the current development stage', () => {
+test('leap bumps minor for breaking changes on 0.x and major otherwise', () => {
   for (const [from, to] of [['0.0.0', '0.1.0'], ['v0.9.4', '0.10.0'], ['1.0.0', '2.0.0'], ['v12.9.4', '13.0.0'], ['0.2.0-beta.2', '0.2.0'], ['1.0.0-rc.1', '1.0.0']]) {
-    expect(bumpVersion(from, 'jump')).toBe(to)
+    expect(bumpVersion(from, 'leap')).toBe(to)
   }
   expect(bumpVersion('0.2.0', 'patch')).toBe('0.2.1')
   expect(bumpVersion('0.2.0', 'major')).toBe('1.0.0')
-  expect(() => bumpVersion('latest', 'jump')).toThrow('Invalid release version')
+  expect(() => bumpVersion('latest', 'leap')).toThrow('Invalid release version')
 })
 
 test('release tags contain the updated manifest, resume on retry and reject a stale branch', async () => {
   const temp = await mkdtemp(path.join(os.tmpdir(), 'workflows-release-'))
   const origin = path.join(temp, 'origin.git'), project = path.join(temp, 'project')
   const git = async (...args: string[]) => (await Bun.$`git -C ${project} ${args}`.text()).trim()
-  const inputs = {bumpAmount: 'jump', updateFiles: true, releaseBranch: 'main', makeLatest: 'true', releaseTitle: '{{repo.slug}} {{newTag}}', releaseBody: '{{#if oldTag}}{{oldTag}} → {{newTag}}{{else}}initial{{/if}}'}
+  const inputs = {bumpAmount: 'leap', updateFiles: true, releaseBranch: 'main', makeLatest: 'true', releaseTitle: '{{repo.slug}} {{newTag}}', releaseBody: '{{#if oldTag}}{{oldTag}} → {{newTag}}{{else}}initial{{/if}}'}
   const release = () => prepareRelease(inputs, project, 'Jaid/fixture', 'https://github.com')
   try {
     await Bun.$`git init -q --bare -b main ${origin}`
@@ -43,7 +43,7 @@ test('release tags contain the updated manifest, resume on retry and reject a st
     await git('commit', '-q', '--allow-empty', '-m', 'Feature #minor')
     await git('push', '-q', 'origin', 'main')
     expect(await release()).toMatchObject({oldTag: 'v0.3.0', newTag: 'v0.4.0', releaseTitle: 'Jaid/fixture v0.4.0'})
-    await git('commit', '-q', '--allow-empty', '-m', 'Feature #jump #patch')
+    await git('commit', '-q', '--allow-empty', '-m', 'Breaking change #leap #patch')
     await git('push', '-q', 'origin', 'main')
     expect(await release()).toMatchObject({oldTag: 'v0.4.0', newTag: 'v0.5.0'})
     await git('commit', '-q', '--allow-empty', '-m', 'No release #none')

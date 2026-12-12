@@ -4,7 +4,7 @@ import semver from 'semver'
 import {readInputs, setOutputs} from './actions.ts'
 
 type ReleaseInputs = {bumpAmount: string, releaseBranch: string, updateFiles: boolean, releaseTitle: string, releaseBody: string, makeLatest: string}
-const increments = ['major', 'jump', 'minor', 'patch', 'none'] as const
+const increments = ['major', 'leap', 'minor', 'patch', 'none'] as const
 type Increment = Exclude<typeof increments[number], 'none'>
 const stableTag = /^v?\d+\.\d+\.\d+$/
 const commitMessage = (version: string) => `Update package.json version to ${version}`
@@ -12,7 +12,7 @@ const commitMessage = (version: string) => `Update package.json version to ${ver
 export function bumpVersion(version: string, amount: Increment) {
   const base = semver.parse(version)
   if (!base) throw new Error(`Invalid release version: ${version}`)
-  const part = amount === 'jump' ? (base.major === 0 ? 'minor' : 'major') : amount
+  const part = amount === 'leap' ? (base.major === 0 ? 'minor' : 'major') : amount
   return base.inc(part).version
 }
 

@@ -5,7 +5,7 @@ on:
       bumpAmount:
         type: string
         default: patch
-        description: 'patch, minor, major, jump (minor on 0.x, major otherwise) or none'
+        description: 'patch, minor, major, leap (breaking changes: minor on 0.x, major otherwise) or none'
       releaseBranch:
         type: string
         default: main
