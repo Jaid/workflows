@@ -4,8 +4,8 @@ import semver from 'semver'
 import {readInputs, setOutputs} from './actions.ts'
 
 type ReleaseInputs = {bumpAmount: string, releaseBranch: string, updateFiles: boolean, releaseTitle: string, releaseBody: string, makeLatest: string}
-const increments = ['major', 'leap', 'minor', 'patch', 'none'] as const
-type Increment = Exclude<typeof increments[number], 'none'>
+const increments = ['patch', 'minor', 'major', 'leap'] as const
+type Increment = typeof increments[number]
 const stableTag = /^v?\d+\.\d+\.\d+$/
 const commitMessage = (version: string) => `Update package.json version to ${version}`
 
@@ -36,6 +36,7 @@ async function readManifest(cwd: string) {
 
 export async function prepareRelease(inputs: ReleaseInputs, cwd: string, repository: string, serverUrl: string) {
   const {makeLatest, releaseBranch} = inputs
+  if (inputs.bumpAmount === 'none') return
   const bumpAmount = increments.find(value => value === inputs.bumpAmount)
   if (!bumpAmount) throw new Error(`Unknown bump amount: ${inputs.bumpAmount}`)
   if (!['true', 'false', 'legacy'].includes(makeLatest)) throw new Error(`Invalid makeLatest: ${makeLatest}`)
@@ -55,13 +56,7 @@ export async function prepareRelease(inputs: ReleaseInputs, cwd: string, reposit
   const alreadyTagged = tagged === remote
   const oldTag = (alreadyTagged ? previous : latest) ?? ''
   const manifest = !alreadyTagged && inputs.updateFiles ? await readManifest(cwd) : undefined
-  let newTag = latest
-  if (!alreadyTagged) {
-    const log = await git('log', '--format=%B', latest ? `refs/tags/${latest}..HEAD` : 'HEAD')
-    const part = increments.find(value => log.includes(`#${value}`)) ?? bumpAmount
-    if (part === 'none') return
-    newTag = `v${bumpVersion(latest ?? manifest?.version ?? '0.0.0', part)}`
-  }
+  const newTag = alreadyTagged ? latest : `v${bumpVersion(latest ?? manifest?.version ?? '0.0.0', bumpAmount)}`
   const newSemver = newTag.replace(/^v/, '')
   const [owner, name] = repository.split('/')
   const context = {repo: {owner, name, slug: repository, url: `${serverUrl}/${repository}`}, oldTag, newTag}

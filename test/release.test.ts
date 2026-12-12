@@ -29,7 +29,7 @@ test('release tags contain the updated manifest, resume on retry and reject a st
     await git('remote', 'add', 'origin', origin)
     await Bun.write(path.join(project, 'package.json'), '{\n\t"version": "0.2.0"\n}\n')
     await git('add', 'package.json')
-    await git('commit', '-qm', 'First release')
+    await git('commit', '-qm', 'First release #patch')
     await git('push', '-q', 'origin', 'main')
     const source = await git('rev-parse', 'HEAD')
     const first = await release()
@@ -39,16 +39,16 @@ test('release tags contain the updated manifest, resume on retry and reject a st
     await git('checkout', '-q', '--detach', source)
     expect(await release()).toEqual(first)
     await git('checkout', '-q', 'main')
+    await git('commit', '-q', '--allow-empty', '-m', 'Feature #minor', '-m', 'Breaking change #major #leap')
+    await git('push', '-q', 'origin', 'main')
+    inputs.bumpAmount = 'none'
+    expect(await release()).toBeUndefined()
     inputs.bumpAmount = 'patch'
-    await git('commit', '-q', '--allow-empty', '-m', 'Feature #minor')
-    await git('push', '-q', 'origin', 'main')
-    expect(await release()).toMatchObject({oldTag: 'v0.3.0', newTag: 'v0.4.0', releaseTitle: 'Jaid/fixture v0.4.0'})
-    await git('commit', '-q', '--allow-empty', '-m', 'Breaking change #leap #patch')
-    await git('push', '-q', 'origin', 'main')
-    expect(await release()).toMatchObject({oldTag: 'v0.4.0', newTag: 'v0.5.0'})
+    expect(await release()).toMatchObject({oldTag: 'v0.3.0', newTag: 'v0.3.1', releaseTitle: 'Jaid/fixture v0.3.1'})
     await git('commit', '-q', '--allow-empty', '-m', 'No release #none')
     await git('push', '-q', 'origin', 'main')
-    expect(await release()).toBeUndefined()
+    inputs.bumpAmount = 'minor'
+    expect(await release()).toMatchObject({oldTag: 'v0.3.1', newTag: 'v0.4.0'})
     await git('checkout', '-q', '--detach', source)
     await expect(release()).rejects.toThrow('branch moved')
   } finally {
