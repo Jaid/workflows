@@ -1,5 +1,6 @@
 import {expect, test} from 'bun:test'
 import {tagRules} from '../actions/dockerMetadata/rules.ts'
+import {buildConfig} from '../src/docker/build.ts'
 import {makeMatrix} from '../src/docker/matrix.ts'
 import {registries} from '../src/docker/registry.ts'
 import {capture, failureReport, splitArgs} from '../src/docker/testImage.ts'
@@ -52,6 +53,20 @@ test('an image built from another commit than the event keeps only the tags that
     'stable', 'type=raw,value=type-ref', 'type=raw,value=v1.2.3', `type=raw,prefix=sha-,value=${sha},priority=100`,
   ])
   for (const same of [undefined, '']) expect(tagRules(options, 'builder', 'default', '', same).tags).not.toContain('enable=false')
+})
+
+test('new refs read the default branch’s build cache but write only their own', () => {
+  const env = {GITHUB_REPOSITORY: 'Jaid/docker-runner', GITHUB_WORKFLOW: 'Docker', GITHUB_RUN_ID: '12', GITHUB_RUN_ATTEMPT: '1', RUNNER_TEMP: '/tmp', DEFAULT_BRANCH: 'main'}
+  const caches = (ref: string, inputs: Record<string, string> = {}, extra = {}) => {
+    const {cacheFrom, cacheTo} = buildConfig({arch: 'linux/arm64', id: 'arm8', tag: 'ci', ...inputs}, {...env, GITHUB_REF_NAME: ref, ...extra})
+    return {from: cacheFrom.split('\n'), to: cacheTo}
+  }
+  const scope = (ref: string) => `type=gha,scope=Jaid_docker-runner_Docker_${ref}_arm8_linux_arm64`
+  expect(caches('main')).toEqual({from: [scope('main')], to: `${scope('main')},mode=max`})
+  for (const [ref, name] of [['12/merge', '12_merge'], ['v1.0.1', 'v1.0.1']]) expect(caches(ref)).toEqual({from: [scope(name), scope('main')], to: `${scope(name)},mode=max`})
+  expect(caches('dev', {}, {DEFAULT_BRANCH: ''}).from).toEqual([scope('dev')])
+  expect(caches('dev', {cacheKey: 'shared'}).from).toEqual(['type=gha,scope=shared'])
+  expect(caches('dev', {cacheFrom: 'type=registry,ref=x'}).from).toEqual(['type=registry,ref=x'])
 })
 
 test('registry targets retain the GHCR path and opt in to the configured Hub namespace', () => {

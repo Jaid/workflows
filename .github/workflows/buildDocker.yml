@@ -100,6 +100,7 @@ jobs:
       - id: config
         env:
           WORKFLOW_INPUTS: ${{ toJSON(inputs) }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: bun "$WORKFLOWS_PATH/src/docker/build.ts"
       - id: metadata
         uses: $/actions/dockerMetadata
