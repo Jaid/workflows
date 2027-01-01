@@ -6,6 +6,9 @@ on:
         type: boolean
         default: true
         description: publish each tested image (pull requests always build and test only)
+      ref:
+        type: string
+        description: caller ref to build (defaults to the event commit or bumped release tag)
       buildContext:
         type: string
         default: src

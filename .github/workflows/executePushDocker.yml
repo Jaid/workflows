@@ -39,6 +39,7 @@ jobs:
     uses: ./.github/workflows/buildDocker.yml
     with:
       id: ${{ fromJSON(inputs.matrixEntry).id }}
+      ref: ${{ fromJSON(inputs.passedInputs).ref }}
       arch: ${{ fromJSON(inputs.matrixEntry).platform || 'linux/amd64' }}
       buildContext: ${{ fromJSON(inputs.passedInputs).buildContext || 'src' }}
       buildArgs: |-
@@ -54,6 +55,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/testDocker.yml
     with:
+      ref: ${{ needs.build.outputs.sourceSha }}
       arch: ${{ fromJSON(inputs.matrixEntry).platform || 'linux/amd64' }}
       id: ${{ fromJSON(inputs.matrixEntry).id }}
       dockerRunArgs: ${{ fromJSON(inputs.passedInputs).testDockerRunArgs }}

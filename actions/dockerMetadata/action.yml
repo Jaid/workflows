@@ -13,6 +13,9 @@ inputs:
   flavorSuffix:
     description: matrix flavor overriding the configured suffix
     default: ''
+  sourceSha:
+    description: commit the image is built from (defaults to the event commit)
+    default: ''
 outputs:
   labels:
     description: OCI labels to bake into the image
@@ -39,3 +42,4 @@ runs:
           maintainer=${{ github.repository_owner }}
           org.opencontainers.image.vendor=${{ github.repository_owner }}
           org.opencontainers.image.title=${{ steps.rules.outputs.title }}
+          org.opencontainers.image.revision=${{ inputs.sourceSha || github.sha }}

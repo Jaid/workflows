@@ -28,6 +28,16 @@ test('a flavored version release also flavors the automatic latest tag', () => {
   expect(rules.title).toBe('builder (arm8)')
 })
 
+test('an image built from another commit than the event keeps only the tags that describe it', () => {
+  const options = {baseTags: 'type=ref,event=branch\n"type=edge",branch=main\ntype=sha', additionalTags: 'stable\ntype=raw,value=type-ref', versionTag: 'v1.2.3', addShaTags: true}
+  const sha = '0123456789abcdef0123456789abcdef01234567'
+  expect(tagRules(options, 'builder', 'default', '', sha).tags.split('\n')).toEqual([
+    'type=ref,event=branch,enable=false', '"type=edge",branch=main,enable=false', 'type=sha,enable=false',
+    'stable', 'type=raw,value=type-ref', 'type=raw,value=v1.2.3', `type=raw,prefix=sha-,value=${sha},priority=100`,
+  ])
+  for (const same of [undefined, '']) expect(tagRules(options, 'builder', 'default', '', same).tags).not.toContain('enable=false')
+})
+
 test('registry targets retain the GHCR path and opt in to the configured Hub namespace', () => {
   const options = {githubRegistry: 'ghcr.io', dockerHubRegistry: 'docker.io', dockerHubUser: 'jaidchen'}
   const ghcr = 'ghcr.io/jaid/docker-runner/runner'

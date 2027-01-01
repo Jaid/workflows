@@ -32,6 +32,9 @@ on:
         default: linux/amd64
       id:
         type: string
+      ref:
+        description: source revision of the files available to the test, e.g. the build’s sourceSha
+        type: string
       buildContext:
         description: caller directory to build when testing without a prebuilt artifact
         type: string
@@ -43,6 +46,7 @@ jobs:
     if: inputs.artifactId == '' && inputs.imageArtifact == '' && inputs.imageIdentifier == ''
     uses: ./.github/workflows/buildDocker.yml
     with:
+      ref: ${{ inputs.ref }}
       arch: ${{ inputs.arch }}
       buildContext: ${{ inputs.buildContext }}
       imageFile: ${{ inputs.imageFile }}
@@ -57,6 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          ref: ${{ needs.build.outputs.sourceSha || inputs.ref }}
           persist-credentials: false
       - uses: $/
       - id: archive
