@@ -2,7 +2,7 @@ import {runInNewContext} from 'node:vm'
 import {readInputs, setOutputs} from '../actions.ts'
 import {isNative} from './platform.ts'
 
-type MatrixInputs = {bases?: string, platform?: string, additionEvals?: string, flavorEval?: string}
+type MatrixInputs = {bases?: string, platform?: string, additionEvals?: string, flavorEval?: string, flavorSuffix?: string}
 const split = (value?: string): string[] => value?.match(/[^\s,;]+/g) ?? []
 const getFlavorPart = (value: string) => value.replaceAll(/[^\w.-]+/g, '-').replaceAll(/^[.-]+|[.-]+$/g, '').replaceAll(/-{2,}/g, '-')
 const baseShortcuts: Record<string, string | false> = {'debian:stable-slim': 'debian', 'ubuntu:latest': 'lts', 'ubuntu:rolling': false}
@@ -33,8 +33,10 @@ export function makeMatrix(inputs: MatrixInputs, runnerArch = process.env.RUNNER
       : [baseShortcuts[base] ?? getFlavorPart(base), platformShortcuts[platform] ?? getFlavorPart(platform)].filter(Boolean).join('-')
     if (flavor && (typeof flavor !== 'string' || !/^[\w][\w.-]*$/.test(flavor))) throw new Error(`Invalid Docker flavor: ${flavor}`)
     const id = flavor || 'default'
-    if (ids.has(id)) throw new Error(`Duplicate matrix ID “${id}”. Give each base/platform pair a distinct flavor.`)
-    ids.add(id)
+    // Entries without a flavor are tagged with the configured suffix, which another entry might already use.
+    const suffix = flavor || inputs.flavorSuffix || id
+    if (ids.has(id) || ids.has(suffix)) throw new Error(`Duplicate matrix ID or tag suffix “${ids.has(id) ? id : suffix}”. Give each base/platform pair a distinct flavor.`)
+    ids.add(id).add(suffix)
     const buildArgs = Object.entries({...values, flavor: flavor || ''}).map(([key, value]) => `${key}=${value}`).join('\n')
     return {...values, base, platform, isNativeArch, flavor: String(flavor || ''), id: String(id), buildArgs}
   }))

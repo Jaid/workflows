@@ -18,6 +18,11 @@ test('the builder matrix keeps existing flavor tags and evaluates build argument
 test('ARM64 aliases are native and ambiguous flavors cannot publish over one another', () => {
   expect(makeMatrix({platform: 'linux/arm64'}, 'ARM64')[0]).toMatchObject({id: 'arm8', isNativeArch: true})
   expect(() => makeMatrix({platform: 'linux/arm64,linux/arm64/v8'})).toThrow('Duplicate matrix ID')
+  for (const platform of ['linux/amd64 linux/arm64', 'linux/arm64 linux/amd64']) {
+    expect(() => makeMatrix({platform, flavorSuffix: 'arm8'})).toThrow('“arm8”')
+    const flavors = makeMatrix({platform, flavorSuffix: 'slim'}).map(({id, flavor}) => tagRules({flavorSuffix: 'slim'}, 'builder', id, flavor).flavor)
+    expect(new Set(flavors).size).toBe(2)
+  }
   expect(makeMatrix({bases: '  ', platform: ''}, 'X64')[0]).toMatchObject({id: 'default', platform: 'linux/amd64', isNativeArch: true})
 })
 

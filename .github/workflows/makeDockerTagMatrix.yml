@@ -14,6 +14,9 @@ on:
       flavorEval:
         description: JavaScript expression returning the tag suffix and unique matrix ID
         type: string
+      flavorSuffix:
+        description: configured tag suffix for entries without a flavor, checked for collisions
+        type: string
     outputs:
       output:
         description: JSON array for strategy.matrix.include

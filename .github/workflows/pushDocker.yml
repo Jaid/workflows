@@ -113,6 +113,7 @@ jobs:
       platform: ${{ inputs.matrixPlatform || inputs.arch }}
       additionEvals: ${{ inputs.matrixAdditionEvals }}
       flavorEval: ${{ inputs.matrixFlavorEval }}
+      flavorSuffix: ${{ inputs.flavorSuffix }}
   invoke:
     needs: makeMatrix
     name: invoke${{ matrix.id != 'default' && format(' ({0})', matrix.id) || '' }}
