@@ -41,7 +41,8 @@ on:
         value: ${{ jobs.release.outputs.releaseBody }}
 jobs:
   release:
-    if: github.ref == format('refs/heads/{0}', inputs.releaseBranch) && contains(fromJSON('["workflow_dispatch","repository_dispatch","push","schedule"]'), github.event_name)
+    # The dispatch sent below must not start another release in callers that listen to every repository_dispatch type.
+    if: github.ref == format('refs/heads/{0}', inputs.releaseBranch) && contains(fromJSON('["workflow_dispatch","repository_dispatch","push","schedule"]'), github.event_name) && !(github.event_name == 'repository_dispatch' && github.event.action == 'bumped')
     runs-on: ubuntu-latest
     concurrency:
       group: bump-${{ inputs.releaseBranch }}
