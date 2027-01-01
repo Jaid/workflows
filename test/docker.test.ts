@@ -15,6 +15,14 @@ test('the builder matrix keeps existing flavor tags and evaluates build argument
   expect(entries.at(-1)!.buildArgs).toContain('image=debian:stable-slim\nfamily=debian')
 })
 
+test('build arguments omit an absent base or flavor but keep explicit empty additions', () => {
+  const [plain, arm] = makeMatrix({platform: 'linux/amd64 linux/arm64', additionEvals: "builderFlavor: platform === 'linux/arm64' ? '-arm8' : ''"}).map(entry => entry.buildArgs.split('\n'))
+  expect(plain).toContain('builderFlavor=')
+  expect(plain.filter(line => /^(base|flavor)=/.test(line))).toEqual([])
+  expect(arm.filter(line => /^(base|flavor)=/.test(line))).toEqual(['flavor=arm8'])
+  expect(makeMatrix({bases: 'debian'})[0].buildArgs).toStartWith('base=debian\n')
+})
+
 test('ARM64 aliases are native and ambiguous flavors cannot publish over one another', () => {
   expect(makeMatrix({platform: 'linux/arm64'}, 'ARM64')[0]).toMatchObject({id: 'arm8', isNativeArch: true})
   expect(() => makeMatrix({platform: 'linux/arm64,linux/arm64/v8'})).toThrow('Duplicate matrix ID')

@@ -37,7 +37,8 @@ export function makeMatrix(inputs: MatrixInputs, runnerArch = process.env.RUNNER
     const suffix = flavor || inputs.flavorSuffix || id
     if (ids.has(id) || ids.has(suffix)) throw new Error(`Duplicate matrix ID or tag suffix “${ids.has(id) ? id : suffix}”. Give each base/platform pair a distinct flavor.`)
     ids.add(id).add(suffix)
-    const buildArgs = Object.entries({...values, flavor: flavor || ''}).map(([key, value]) => `${key}=${value}`).join('\n')
+    // An empty base or flavor argument would replace the default of the Dockerfile’s ARG and any value from the caller.
+    const buildArgs = Object.entries({...values, flavor}).filter(([key, value]) => value || !['base', 'flavor'].includes(key)).map(([key, value]) => `${key}=${value}`).join('\n')
     return {...values, base, platform, isNativeArch, flavor: String(flavor || ''), id: String(id), buildArgs}
   }))
 }
