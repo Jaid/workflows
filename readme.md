@@ -122,7 +122,21 @@ with:
 
 [`captureSpa.yml`](.github/workflows/captureSpa.yml) screenshots the static files from a previous job in the same run. It serves the artifact over loopback HTTP, including `index.html` fallback for client-side routes and trailing-slash redirects for nested index pages, and uses [capture-page](https://github.com/Jaid/capture-page) with the hosted runner’s Chrome. The capture job needs only `contents: read` and no secrets.
 
-If the build job already uploads `dist/` as an artifact named `build`, the entire caller addition is:
+With `buildArtifact.yml` as the build job, pass its artifact ID:
+
+```yaml
+  screenshot:
+    needs: buildArtifact
+    uses: Jaid/workflows/.github/workflows/captureSpa.yml@main
+    permissions:
+      contents: read
+    with:
+      artifactId: ${{ needs.buildArtifact.outputs.artifactId }}
+```
+
+The builder appends the attempt to its artifact name on reruns. The ID selects the right files whether you rerun the build or only the screenshot job.
+
+If a custom build job uploads `dist/` under the fixed name `build`, the entire caller addition is:
 
 ```yaml
   screenshot:
@@ -146,7 +160,7 @@ The run summary links directly to the single-file image artifact. It opens for s
 
 Branch storage and webhook delivery run independently after the artifact upload. A webhook alone needs only `contents: read`. For a URL containing a token, pass `secrets: {webhook: "${{ secrets.SCREENSHOT_WEBHOOK }}"}` on the calling job; it takes precedence over `with.webhook`.
 
-For a gallery of routes or viewports, use a caller matrix over the same build:
+For a gallery of routes or viewports, use a caller matrix over the same build. This example also relies on the fixed name; add `artifactId` as above when using `buildArtifact.yml`.
 
 ```yaml
   screenshots:
@@ -242,7 +256,7 @@ Only `bumpAmount` determines the increment. It defaults to `patch`; `none` skips
 | [makeDockerTagMatrix.yml](.github/workflows/makeDockerTagMatrix.yml) | Returns the `output` JSON array for `strategy.matrix.include` and its `nativeArch` subset for the generator’s ARM64 runner. `isNativeArch` in each entry and its build arguments tells whether `buildDocker` runs it without emulation. |
 | [buildDocker.yml](.github/workflows/buildDocker.yml) | Builds a single platform. Pass `artifactId`, `imageFile` and `imageIdentifier` to a downstream test. |
 | [testDocker.yml](.github/workflows/testDocker.yml) | Tests a build artifact by ID or name. Without an artifact or identifier it builds `buildContext` first; `imageIdentifier` alone is rejected because reruns make its archive ambiguous. Pass the build’s `sourceSha` as `ref` if the assertion reads files from the checkout. Accepts the older `test` alias. |
-| [uploadDocker.yml](.github/workflows/uploadDocker.yml) | Publishes `buildOutput: ${{ toJSON(needs.build.outputs) }}`. OCI labels are set at build time; use `buildDocker.releaseOptions` for a custom title or version. |
+| [uploadDocker.yml](.github/workflows/uploadDocker.yml) | Publishes `buildOutput: ${{ toJSON(needs.build.outputs) }}`. Pass `useBuildTags: true` to publish the tags `buildDocker` resolved from its `releaseOptions` and `flavorSuffix`; otherwise the upload computes new tags from its own inputs. OCI labels such as the title and version are always set at build time via `buildDocker.releaseOptions`. |
 | [executePushDocker.yml](.github/workflows/executePushDocker.yml) | Runs the build → test → upload chain for one matrix entry. |
 | [debug.yml](.github/workflows/debug.yml) | Reports the event, ref, runner, toolchain and disk space without dumping environment values. |
 
