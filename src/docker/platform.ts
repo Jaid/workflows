@@ -6,3 +6,6 @@ export const isNative = (platform: string, arch = process.env.RUNNER_ARCH) => {
     default: return false
   }
 }
+
+// buildDocker and testDocker pick the matching hosted runner for these platforms and emulate the others.
+export const hasNativeRunner = (platform: string) => ['X64', 'ARM64'].some(arch => isNative(platform, arch))

@@ -1,6 +1,6 @@
 import {runInNewContext} from 'node:vm'
 import {readInputs, setOutputs} from '../actions.ts'
-import {isNative} from './platform.ts'
+import {hasNativeRunner, isNative} from './platform.ts'
 
 type MatrixInputs = {bases?: string, platform?: string, additionEvals?: string, flavorEval?: string, flavorSuffix?: string}
 const split = (value?: string): string[] => value?.match(/[^\s,;]+/g) ?? []
@@ -10,7 +10,7 @@ const platformShortcuts: Record<string, string | false> = {
   'linux/386': '386', 'linux/amd64': false, 'linux/arm/v7': 'arm7', 'linux/arm64': 'arm8', 'linux/arm64/v8': 'arm8', 'linux/ppc64le': 'ppc', 'linux/riscv64': 'riscv', 'linux/s390x': 's390x',
 }
 
-export function makeMatrix(inputs: MatrixInputs, runnerArch = process.env.RUNNER_ARCH) {
+export function makeMatrix(inputs: MatrixInputs) {
   const bases = split(inputs.bases)
   const platforms = split(inputs.platform)
   if (!bases.length) bases.push('')
@@ -23,7 +23,7 @@ export function makeMatrix(inputs: MatrixInputs, runnerArch = process.env.RUNNER
   })
   const ids = new Set<string>()
   return bases.flatMap(base => platforms.map(platform => {
-    const isNativeArch = isNative(platform, runnerArch)
+    const isNativeArch = hasNativeRunner(platform)
     const values: Record<string, unknown> = {base, platform, isNativeArch}
     for (const [key, code] of additions) {
       values[key] = runInNewContext(code, {...values}, {timeout: 1000})
@@ -46,5 +46,5 @@ export function makeMatrix(inputs: MatrixInputs, runnerArch = process.env.RUNNER
 if (import.meta.main) {
   const matrix = makeMatrix(readInputs())
   console.log(JSON.stringify(matrix, null, 2))
-  setOutputs({output: matrix, nativeArch: matrix.filter(entry => entry.isNativeArch)})
+  setOutputs({output: matrix, nativeArch: matrix.filter(entry => isNative(entry.platform))})
 }

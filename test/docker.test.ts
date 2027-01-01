@@ -9,9 +9,8 @@ test('the builder matrix keeps existing flavor tags and evaluates build argument
     bases: 'latest, lts;debian', platform: 'linux/amd64\nlinux/arm64/v8',
     additionEvals: "image: Object.create({lts: 'ubuntu:latest', debian: 'debian:stable-slim'})[base] ?? 'ubuntu:rolling'\nfamily: image.split(':')[0]",
     flavorEval: "[base === 'latest' ? null : base, platformShortcuts[platform]].filter(Boolean).join('-')",
-  }, 'ARM64')
+  })
   expect(entries.map(entry => entry.id)).toEqual(['default', 'arm8', 'lts', 'lts-arm8', 'debian', 'debian-arm8'])
-  expect(entries.filter(entry => entry.isNativeArch)).toHaveLength(3)
   expect(entries.at(-1)!.buildArgs).toContain('image=debian:stable-slim\nfamily=debian')
 })
 
@@ -23,15 +22,19 @@ test('build arguments omit an absent base or flavor but keep explicit empty addi
   expect(makeMatrix({bases: 'debian'})[0].buildArgs).toStartWith('base=debian\n')
 })
 
-test('ARM64 aliases are native and ambiguous flavors cannot publish over one another', () => {
-  expect(makeMatrix({platform: 'linux/arm64'}, 'ARM64')[0]).toMatchObject({id: 'arm8', isNativeArch: true})
+test('platforms with a hosted runner are native and ambiguous flavors cannot publish over one another', () => {
+  const entries = makeMatrix({platform: 'linux/amd64 linux/arm64 linux/arm/v7', additionEvals: "jobs: isNativeArch ? 8 : 2"})
+  expect(entries.map(({id, isNativeArch, buildArgs}) => [id, isNativeArch, buildArgs.split('\n').slice(1, 3)])).toEqual([
+    ['default', true, ['isNativeArch=true', 'jobs=8']], ['arm8', true, ['isNativeArch=true', 'jobs=8']], ['arm7', false, ['isNativeArch=false', 'jobs=2']],
+  ])
+  expect(makeMatrix({platform: 'linux/arm64/v8'})[0]).toMatchObject({id: 'arm8', isNativeArch: true})
   expect(() => makeMatrix({platform: 'linux/arm64,linux/arm64/v8'})).toThrow('Duplicate matrix ID')
   for (const platform of ['linux/amd64 linux/arm64', 'linux/arm64 linux/amd64']) {
     expect(() => makeMatrix({platform, flavorSuffix: 'arm8'})).toThrow('“arm8”')
     const flavors = makeMatrix({platform, flavorSuffix: 'slim'}).map(({id, flavor}) => tagRules({flavorSuffix: 'slim'}, 'builder', id, flavor).flavor)
     expect(new Set(flavors).size).toBe(2)
   }
-  expect(makeMatrix({bases: '  ', platform: ''}, 'X64')[0]).toMatchObject({id: 'default', platform: 'linux/amd64', isNativeArch: true})
+  expect(makeMatrix({bases: '  ', platform: ''})[0]).toMatchObject({id: 'default', platform: 'linux/amd64', isNativeArch: true})
 })
 
 test('a flavored version release also flavors the automatic latest tag', () => {
