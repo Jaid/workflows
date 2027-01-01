@@ -2,7 +2,7 @@ import {expect, test} from 'bun:test'
 import {tagRules} from '../actions/dockerMetadata/rules.ts'
 import {makeMatrix} from '../src/docker/matrix.ts'
 import {registries} from '../src/docker/registry.ts'
-import {splitArgs} from '../src/docker/testImage.ts'
+import {capture, failureReport, splitArgs} from '../src/docker/testImage.ts'
 
 test('the builder matrix keeps existing flavor tags and evaluates build arguments in order', () => {
   const entries = makeMatrix({
@@ -65,3 +65,14 @@ test('Docker command arguments preserve empty and quoted words without shell exp
   expect(splitArgs(`bash -c 'echo "$HOME"' "" one\\ two a"b c"`)).toEqual(['bash', '-c', 'echo "$HOME"', '', 'one two', 'ab c'])
   expect(() => splitArgs(`'unterminated`)).toThrow('Unterminated')
 })
+
+test('captured Docker output is complete or rejected and a failure quotes each stream once', async () => {
+  const script = (code: string) => [process.execPath, '-e', code]
+  const result = await capture(script("console.log('a'.repeat(30_000) + 'end'); console.error('reason'); process.exitCode = 3"))
+  expect(result).toMatchObject({stderr: 'reason', exitCode: 3, failed: true})
+  expect(result.stdout).toHaveLength(30_003)
+  const report = failureReport('status === 0', result, 100)
+  expect(report).toContain('stdout (last 100 of 30003 characters):\n' + 'a'.repeat(97) + 'end\nstderr:\nreason')
+  expect(report.split('\nreason')).toHaveLength(2)
+  await expect(capture(script("for (;;) await Bun.write(Bun.stdout, 'x'.repeat(100_000))"), 1_000_000)).rejects.toThrow('more than 1000000 bytes')
+}, 30_000)
