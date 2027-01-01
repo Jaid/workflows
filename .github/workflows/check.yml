@@ -35,8 +35,14 @@ jobs:
       matrixPlatform: linux/amd64 linux/arm64
       testAppArgs: 'one "two words"'
       testEval: status === 0 && stdout === 'one|two words'
+  build:
+    uses: ./.github/workflows/buildDocker.yml
+    with:
+      id: registry
+      buildContext: test/fixtures/docker
+      releaseOptions: '{"baseTags":"type=raw,value=ci\ntype=raw,value=alias"}'
   registry:
-    needs: docker
+    needs: build
     runs-on: ubuntu-26.04
     services:
       registry:
@@ -46,13 +52,15 @@ jobs:
       - uses: $/
       - uses: actions/download-artifact@v8.0.2
         with:
-          artifact-ids: ${{ needs.docker.outputs.artifactId }}
+          artifact-ids: ${{ needs.build.outputs.artifactId }}
           path: ${{ runner.temp }}/smoke
           merge-multiple: true
-      - name: Verify both registry tags against the tested archive
+      - name: Publish the build outputs and verify both registry tags against the archive
         env:
           REGISTRY: localhost:5000
-          ARCHIVE: ${{ runner.temp }}/smoke/${{ needs.docker.outputs.imageFile }}
+          IMAGE_PATH: ${{ runner.temp }}/smoke/${{ needs.build.outputs.imageFile }}
+          TAG_NAMES: ${{ needs.build.outputs.tagNames }}
+          BUILD_META: ${{ needs.build.outputs.meta }}
         run: |
           mkdir -p "$HOME/.config/containers"
           printf '[[registry]]\nlocation = "%s"\ninsecure = true\n' "$REGISTRY" > "$HOME/.config/containers/registries.conf"
