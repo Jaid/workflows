@@ -25,7 +25,9 @@ export async function publishPreview(remote: string, storageBranch: string, imag
       await git('read-tree', '--empty')
     }
     await git('update-index', '--add', '--cacheinfo', `100644,${blob},${file}`)
-    const commit = await git('commit-tree', await git('write-tree'), ...parent ? ['-p', parent] : [], '-m', `Capture ${file}`)
+    // The remote already has the previous images. Checking for them here would download each one.
+    const tree = await git('write-tree', '--missing-ok')
+    const commit = await git('commit-tree', tree, ...parent ? ['-p', parent] : [], '-m', `Capture ${file}`)
     const push = await Bun.$`git push origin ${commit + ':' + ref}`.cwd(cwd).quiet().nothrow()
     if (!push.exitCode) return {commit, file}
     if (await head() === parent) throw new Error(push.stderr.toString().trim())

@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test'
-import {mkdtemp, rm} from 'node:fs/promises'
+import {mkdtemp, readdir, rm} from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import {captureSpa} from '../src/spa/capture.ts'
@@ -70,6 +70,30 @@ test('parallel previews retain both immutable images on the requested storage br
       expect(await read(commit)).toBe(path.basename(file, '.png'))
       expect(await read(storageBranch)).toBe(await read(commit))
     }
+  } finally {
+    await rm(temp, {recursive: true, force: true})
+  }
+}, 30_000)
+
+test('a new preview keeps the previous images without downloading them', async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'workflows-history-'))
+  try {
+    const remote = path.join(temp, 'repo.git')
+    await Bun.$`git init --quiet --bare ${remote}`
+    await Bun.$`git --git-dir=${remote} config uploadpack.allowFilter true`
+    await Bun.$`git --git-dir=${remote} config uploadpack.allowAnySHA1InWant true`
+    for (const run of ['1', '2', '3']) {
+      const image = path.join(temp, 'page.png'), clones = await mkdtemp(path.join(temp, 'clones-'))
+      await Bun.write(image, run)
+      const {commit} = await publishPreview(remote, 'previews', image, run, clones)
+      const [clone] = await readdir(clones)
+      const objects = await Bun.$`git -C ${path.join(clones, clone)} cat-file --batch-all-objects ${'--batch-check=%(objecttype)'}`.text()
+      expect(objects.split('\n').filter(type => type === 'blob')).toHaveLength(1)
+      for (let previous = 1; previous <= Number(run); previous++) {
+        expect(await Bun.$`git --git-dir=${remote} show ${`${commit}:runs/${previous}/page.png`}`.text()).toBe(String(previous))
+      }
+    }
+    await Bun.$`git --git-dir=${remote} fsck --full --strict`.quiet()
   } finally {
     await rm(temp, {recursive: true, force: true})
   }
