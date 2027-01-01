@@ -37,7 +37,6 @@ async function readManifest(cwd: string) {
 
 export async function prepareRelease(inputs: ReleaseInputs, cwd: string, repository: string, serverUrl: string, runId: string) {
   const {makeLatest, releaseBranch} = inputs
-  if (inputs.bumpAmount === 'none') return
   const bumpAmount = increments.find(value => value === inputs.bumpAmount)
   if (!bumpAmount) throw new Error(`Unknown bump amount: ${inputs.bumpAmount}`)
   if (!['true', 'false', 'legacy'].includes(makeLatest)) throw new Error(`Invalid makeLatest: ${makeLatest}`)
@@ -76,6 +75,5 @@ export async function prepareRelease(inputs: ReleaseInputs, cwd: string, reposit
 
 if (import.meta.main) {
   const result = await prepareRelease(readInputs(), path.resolve(process.argv[2]), process.env.GITHUB_REPOSITORY!, process.env.GITHUB_SERVER_URL!, process.env.GITHUB_RUN_ID!)
-  if (result) setOutputs({...result, payload: result})
-  else console.log('No release requested.')
+  setOutputs({...result, payload: result})
 }

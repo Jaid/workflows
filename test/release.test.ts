@@ -49,8 +49,6 @@ test('release tags contain the updated manifest, resume only for their own run a
     await git('commit', '-q', '--allow-empty', '-m', 'Feature #minor', '-m', 'Breaking change #major #leap')
     await git('push', '-q', 'origin', 'main')
     expect(await release('1')).toEqual(first)
-    inputs.bumpAmount = 'none'
-    expect(await release('2')).toBeUndefined()
     inputs.bumpAmount = 'patch'
     expect(await release('2')).toMatchObject({oldTag: 'v0.3.0', newTag: 'v0.3.1', releaseTitle: 'Jaid/fixture v0.3.1'})
     inputs.bumpAmount = 'minor'

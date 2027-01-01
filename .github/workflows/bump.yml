@@ -45,7 +45,8 @@ jobs:
     if: github.ref == format('refs/heads/{0}', inputs.releaseBranch) && contains(fromJSON('["workflow_dispatch","repository_dispatch","push","schedule"]'), github.event_name) && !(github.event_name == 'repository_dispatch' && github.event.action == 'bumped')
     runs-on: ubuntu-latest
     concurrency:
-      group: bump-${{ inputs.releaseBranch }}
+      # A group holds one pending job. Skipped releases must not displace a queued one.
+      group: bump-${{ inputs.bumpAmount == 'none' && github.run_id || inputs.releaseBranch }}
       cancel-in-progress: false
     permissions:
       contents: write
@@ -57,15 +58,19 @@ jobs:
       releaseUrl: ${{ steps.release.outputs.html_url }}
       releaseTitle: ${{ steps.tag.outputs.releaseTitle }}
       releaseBody: ${{ steps.tag.outputs.releaseBody }}
+    # With none, all steps are skipped but the job succeeds, so dependent jobs still run.
     steps:
-      - uses: actions/checkout@v7.0.1
+      - if: inputs.bumpAmount != 'none'
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: $/
+      - if: inputs.bumpAmount != 'none'
+        uses: $/
         with:
           releaseDependencies: 'true'
       - id: tag
+        if: inputs.bumpAmount != 'none'
         working-directory: ${{ env.WORKFLOWS_PATH }}
         env:
           GH_TOKEN: ${{ github.token }}
