@@ -228,6 +228,8 @@ jobs:
 
 On `releaseBranch` (default `main`), this bumps the highest stable `vX.Y.Z` or `X.Y.Z` tag. Without a stable tag, it starts from the root `package.json` version if `updateFiles: true` and a version is present, otherwise `0.0.0`. With `updateFiles: true`, the workflow commits the updated manifest before tagging and pushes the branch and tag atomically. A moved branch fails the run rather than rebasing a release onto a different commit.
 
+Each release tag is annotated with the run that created it. Rerunning that run resumes its release as long as no newer one followed. A new run always performs the requested bump, even if the commit is already tagged.
+
 Only `bumpAmount` determines the increment. It defaults to `patch`; `none` skips the release. Use `leap` for breaking changes. It selects a minor bump for `0.x` (`0.9.4 → 0.10.0`) and a major bump otherwise (`2.9.4 → 3.0.0`). Standard SemVer prerelease rules apply to an initial manifest version (`1.0.0-rc.1 → 1.0.0`).
 
 `releaseTitle` and `releaseBody` are Handlebars templates with `repo.owner`, `repo.name`, `repo.slug`, `repo.url`, `oldTag` and `newTag`. `makeLatest` accepts `'true'`, `'false'` or `'legacy'`. The workflow creates or updates the GitHub release and sends a `bumped` repository dispatch. It ignores that event itself, so a caller that also bumps on `repository_dispatch` does not retrigger its own release. Its payload has the same fields as the workflow outputs: `oldTag`, `newTag`, `newSemver`, `releaseId`, `releaseUrl`, `releaseTitle` and `releaseBody`.

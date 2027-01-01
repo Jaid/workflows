@@ -7,7 +7,8 @@ type ReleaseInputs = {bumpAmount: string, releaseBranch: string, updateFiles: bo
 const increments = ['patch', 'minor', 'major', 'leap'] as const
 type Increment = typeof increments[number]
 const stableTag = /^v?\d+\.\d+\.\d+$/
-const commitMessage = (version: string) => `Update package.json version to ${version}`
+const runTrailer = 'Workflow-Run'
+const identity = ['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com']
 
 export function bumpVersion(version: string, amount: Increment) {
   const base = semver.parse(version)
@@ -34,7 +35,7 @@ async function readManifest(cwd: string) {
   }
 }
 
-export async function prepareRelease(inputs: ReleaseInputs, cwd: string, repository: string, serverUrl: string) {
+export async function prepareRelease(inputs: ReleaseInputs, cwd: string, repository: string, serverUrl: string, runId: string) {
   const {makeLatest, releaseBranch} = inputs
   if (inputs.bumpAmount === 'none') return
   const bumpAmount = increments.find(value => value === inputs.bumpAmount)
@@ -43,40 +44,38 @@ export async function prepareRelease(inputs: ReleaseInputs, cwd: string, reposit
   const git = async (...args: string[]) => (await Bun.$`git ${args}`.cwd(cwd).text()).trim()
   const branch = `refs/heads/${releaseBranch}`
   await git('check-ref-format', branch)
+  const url = `${serverUrl}/${repository}`, run = `${url}/actions/runs/${runId}`
+  const tags = (await git('tag', '--list', `--format=%(refname:strip=2) %(contents:trailers:key=${runTrailer},valueonly,separator=%x2C)`)).split('\n')
+    .map(line => line.split(' ')).filter(([tag]) => stableTag.test(tag) && semver.valid(tag)).sort(([a], [b]) => semver.rcompare(a, b))
+  const [latest, previous] = tags.map(([tag]) => tag)
+  // A tag names the run that pushed it. Only a rerun of that run resumes the release; any other run at the same commit is a new request.
+  const ownTag = tags.find(([, source]) => source === run)?.[0]
+  if (ownTag && ownTag !== latest) throw new Error(`This run already released ${ownTag}, which was followed by ${latest}. Start a fresh run.`)
   const head = await git('rev-parse', 'HEAD')
-  const remote = (await git('ls-remote', '--exit-code', 'origin', branch)).split(/\s/)[0]
-  const tags = (await git('tag', '--list')).split('\n').filter(tag => stableTag.test(tag) && semver.valid(tag)).sort(semver.rcompare)
-  const [latest, previous] = tags
-  const tagged = latest && await git('rev-list', '-1', `refs/tags/${latest}`)
-  // A rerun can start at the parent of the version commit created by the first attempt.
-  const resumed = inputs.updateFiles && latest && tagged === remote && head !== remote
-    && await git('show', '-s', '--format=%P', remote) === head
-    && await git('show', '-s', '--format=%s', remote) === commitMessage(latest.replace(/^v/, ''))
-  if (head !== remote && !resumed) throw new Error(`The ${releaseBranch} branch moved. Start a fresh run at its tip.`)
-  const alreadyTagged = tagged === remote
-  const oldTag = (alreadyTagged ? previous : latest) ?? ''
-  const manifest = !alreadyTagged && inputs.updateFiles ? await readManifest(cwd) : undefined
-  const newTag = alreadyTagged ? latest : `v${bumpVersion(latest ?? manifest?.version ?? '0.0.0', bumpAmount)}`
+  if (!ownTag && (await git('ls-remote', '--exit-code', 'origin', branch)).split(/\s/)[0] !== head) throw new Error(`The ${releaseBranch} branch moved. Start a fresh run at its tip.`)
+  const oldTag = (ownTag ? previous : latest) ?? ''
+  const manifest = !ownTag && inputs.updateFiles ? await readManifest(cwd) : undefined
+  const newTag = ownTag ?? `v${bumpVersion(latest ?? manifest?.version ?? '0.0.0', bumpAmount)}`
   const newSemver = newTag.replace(/^v/, '')
   const [owner, name] = repository.split('/')
-  const context = {repo: {owner, name, slug: repository, url: `${serverUrl}/${repository}`}, oldTag, newTag}
+  const context = {repo: {owner, name, slug: repository, url}, oldTag, newTag}
   const render = (template: string) => Handlebars.compile(template, {noEscape: true})(context)
   const releaseTitle = render(inputs.releaseTitle), releaseBody = render(inputs.releaseBody)
-  if (!alreadyTagged) {
+  if (!ownTag) {
     if (manifest && manifest.version !== newSemver) {
       await manifest.update(newSemver)
       await git('add', '--', 'package.json')
-      await git('-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', '-c', 'commit.gpgsign=false', 'commit', '-m', commitMessage(newSemver), '--', 'package.json')
+      await git(...identity, '-c', 'commit.gpgsign=false', 'commit', '-m', `Update package.json version to ${newSemver}`, '--', 'package.json')
     }
-    await git('tag', '--no-sign', newTag)
+    await git(...identity, 'tag', '--annotate', '--no-sign', '-m', newTag, '-m', `${runTrailer}: ${run}`, newTag)
     // The release commit descends from the checked tip. The lease rejects the push if the branch was moved or rewound since.
-    await git('push', '--atomic', `--force-with-lease=${branch}:${remote}`, 'origin', `HEAD:${branch}`, `refs/tags/${newTag}`)
+    await git('push', '--atomic', `--force-with-lease=${branch}:${head}`, 'origin', `HEAD:${branch}`, `refs/tags/${newTag}`)
   }
   return {oldTag, newTag, newSemver, releaseTitle, releaseBody}
 }
 
 if (import.meta.main) {
-  const result = await prepareRelease(readInputs(), path.resolve(process.argv[2]), process.env.GITHUB_REPOSITORY!, process.env.GITHUB_SERVER_URL!)
+  const result = await prepareRelease(readInputs(), path.resolve(process.argv[2]), process.env.GITHUB_REPOSITORY!, process.env.GITHUB_SERVER_URL!, process.env.GITHUB_RUN_ID!)
   if (result) setOutputs({...result, payload: result})
   else console.log('No release requested.')
 }
