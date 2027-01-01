@@ -69,7 +69,8 @@ export async function prepareRelease(inputs: ReleaseInputs, cwd: string, reposit
       await git('-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', '-c', 'commit.gpgsign=false', 'commit', '-m', commitMessage(newSemver), '--', 'package.json')
     }
     await git('tag', '--no-sign', newTag)
-    await git('push', '--atomic', 'origin', `HEAD:${branch}`, `refs/tags/${newTag}`)
+    // The release commit descends from the checked tip. The lease rejects the push if the branch was moved or rewound since.
+    await git('push', '--atomic', `--force-with-lease=${branch}:${remote}`, 'origin', `HEAD:${branch}`, `refs/tags/${newTag}`)
   }
   return {oldTag, newTag, newSemver, releaseTitle, releaseBody}
 }
