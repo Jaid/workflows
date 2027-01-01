@@ -241,7 +241,7 @@ Only `bumpAmount` determines the increment. It defaults to `patch`; `none` skips
 | --- | --- |
 | [makeDockerTagMatrix.yml](.github/workflows/makeDockerTagMatrix.yml) | Returns the `output` JSON array for `strategy.matrix.include` and its `nativeArch` subset for the generator’s ARM64 runner. `isNativeArch` in each entry and its build arguments tells whether `buildDocker` runs it without emulation. |
 | [buildDocker.yml](.github/workflows/buildDocker.yml) | Builds a single platform. Pass `artifactId`, `imageFile` and `imageIdentifier` to a downstream test. |
-| [testDocker.yml](.github/workflows/testDocker.yml) | Tests a build artifact by ID or name. Without an artifact or identifier it builds `buildContext` first. Pass the build’s `sourceSha` as `ref` if the assertion reads files from the checkout. Accepts the older `test` alias. |
+| [testDocker.yml](.github/workflows/testDocker.yml) | Tests a build artifact by ID or name. Without an artifact or identifier it builds `buildContext` first; `imageIdentifier` alone is rejected because reruns make its archive ambiguous. Pass the build’s `sourceSha` as `ref` if the assertion reads files from the checkout. Accepts the older `test` alias. |
 | [uploadDocker.yml](.github/workflows/uploadDocker.yml) | Publishes `buildOutput: ${{ toJSON(needs.build.outputs) }}`. OCI labels are set at build time; use `buildDocker.releaseOptions` for a custom title or version. |
 | [executePushDocker.yml](.github/workflows/executePushDocker.yml) | Runs the build → test → upload chain for one matrix entry. |
 | [debug.yml](.github/workflows/debug.yml) | Reports the event, ref, runner, toolchain and disk space without dumping environment values. |
