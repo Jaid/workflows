@@ -120,7 +120,7 @@ with:
 
 ## Capture a built SPA
 
-[`captureSpa.yml`](.github/workflows/captureSpa.yml) screenshots the static files from a previous job in the same run. It serves the artifact over loopback HTTP, including `index.html` fallback for client-side routes, and uses [capture-page](https://github.com/Jaid/capture-page) with the hosted runner’s Chrome. The capture job needs only `contents: read` and no secrets.
+[`captureSpa.yml`](.github/workflows/captureSpa.yml) screenshots the static files from a previous job in the same run. It serves the artifact over loopback HTTP, including `index.html` fallback for client-side routes and trailing-slash redirects for nested index pages, and uses [capture-page](https://github.com/Jaid/capture-page) with the hosted runner’s Chrome. The capture job needs only `contents: read` and no secrets.
 
 If the build job already uploads `dist/` as an artifact named `build`, the entire caller addition is:
 

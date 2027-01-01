@@ -30,6 +30,28 @@ test('Chrome renders a deep SPA route from a nested build artifact at its deploy
   }
 }, 30_000)
 
+test('a nested index page loads its relative assets while client-side routes keep their URL', async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'workflows-nested-'))
+  await Bun.write(path.join(temp, 'index.html'), 'shell')
+  await Bun.write(path.join(temp, 'guide/index.html'), '<main>Loading</main><script type="module" src="./module.mjs"></script>')
+  await Bun.write(path.join(temp, 'guide/module.mjs'), "if (location.href.endsWith('/demo/guide/?lang=en#info')) document.querySelector('main').id = 'ready'")
+  const {server, url} = await serveSpa(temp, '.', '/demo/', '/guide?lang=en#info')
+  const request = async (route: string) => {
+    const response = await fetch(new URL(route, url), {redirect: 'manual', headers: {accept: 'text/html'}})
+    return [response.status, response.headers.get('location') ?? await response.text()]
+  }
+  try {
+    expect(await request('/demo/guide?lang=en')).toEqual([308, '/demo/guide/?lang=en'])
+    expect((await request('/demo/guide/'))[0]).toBe(200)
+    expect(await request('/demo/items/42')).toEqual([200, 'shell'])
+    expect(await request('/demo/')).toEqual([200, 'shell'])
+    await captureSpa({siteDirectory: '.', basePath: '/demo/', route: '/guide?lang=en#info', imageName: 'guide', captureOptions: JSON.stringify({wait: {selector: '#ready'}, timeout: 10_000})}, temp, temp)
+  } finally {
+    await server.stop(true)
+    await rm(temp, {recursive: true, force: true})
+  }
+}, 30_000)
+
 test('parallel previews retain both immutable images on the requested storage branch', async () => {
   const temp = await mkdtemp(path.join(os.tmpdir(), 'workflows-preview-'))
   try {

@@ -41,7 +41,12 @@ export async function serveSpa(artifact: string, directory: string, basePath: st
       if (/[\\\x00]/.test(relative)) return new Response(null, {status: 400})
       const file = path.resolve(root, relative)
       if (!inside(root, file)) return new Response(null, {status: 404})
-      const asset = await regularFile(root, file) ?? await regularFile(root, path.join(file, 'index.html'))
+      let asset = await regularFile(root, file)
+      if (!asset) {
+        asset = await regularFile(root, path.join(file, 'index.html'))
+        // Like static hosts, give a directory page the trailing slash its relative assets resolve against.
+        if (asset && !url.pathname.endsWith('/')) return new Response(null, {status: 308, headers: {Location: `${url.pathname}/${url.search}`}})
+      }
       // Only document navigations fall back to the SPA shell. A missing module must stay a 404.
       const body = asset ?? (request.headers.get('accept')?.includes('text/html') ? index : undefined)
       if (!body) return new Response(null, {status: 404})
