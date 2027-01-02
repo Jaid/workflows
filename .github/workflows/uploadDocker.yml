@@ -135,7 +135,7 @@ jobs:
           ref: ${{ fromJSON(inputs.buildOutput).sourceSha }}
           persist-credentials: false
       - if: env.HUB_ENABLED == 'true' && inputs.dockerHubRegistry == 'docker.io' && inputs.readmePath != '' && hashFiles(inputs.readmePath) != ''
-        uses: peter-evans/dockerhub-description@v5.0.0
+        uses: peter-evans/dockerhub-description@v5.0.1
         with:
           username: ${{ steps.registry.outputs.imageUser }}
           password: ${{ secrets.dockerHubToken }}
