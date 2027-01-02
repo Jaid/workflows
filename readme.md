@@ -241,7 +241,7 @@ jobs:
       updateFiles: true
 ```
 
-On `releaseBranch` (default `main`), this bumps the highest stable `vX.Y.Z` or `X.Y.Z` tag. Without a stable tag, it starts from the root `package.json` version if `updateFiles: true` and a version is present, otherwise `0.0.0`. With `updateFiles: true`, the workflow commits the updated manifest before tagging and pushes the branch and tag atomically. A moved branch fails the run rather than rebasing a release onto a different commit.
+On `releaseBranch` (default `main`), this bumps the highest stable `vX.Y.Z` or `X.Y.Z` tag. With `updateFiles: true`, it starts from the root `package.json` version instead if that is higher, for example because earlier versions were published without a tag. Without either, it starts from `0.0.0`. With `updateFiles: true`, the workflow commits the updated manifest before tagging and pushes the branch and tag atomically. A moved branch fails the run rather than rebasing a release onto a different commit.
 
 Each release tag is annotated with the run that created it. Rerunning that run resumes its release as long as no newer one followed. A new run always performs the requested bump, even if the commit is already tagged.
 

@@ -98,3 +98,19 @@ test('an already released commit can be released again without touching files, a
     await rm(temp, {recursive: true, force: true})
   }
 }, 30_000)
+
+test('a manifest ahead of the latest tag is the base of the next release, an older one is not', async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'workflows-untagged-'))
+  try {
+    const {project, git} = await createProject(temp, '4.0.1')
+    await git('tag', 'v3.0.2')
+    const inputs = {bumpAmount: 'patch', updateFiles: true, releaseBranch: 'main', makeLatest: 'true', releaseTitle: '', releaseBody: ''}
+    const release = (runId: string) => prepareRelease(inputs, project, 'Jaid/fixture', 'https://github.com', runId)
+    expect(await release('1')).toMatchObject({oldTag: 'v3.0.2', newTag: 'v4.0.2'})
+    expect(await release('1')).toMatchObject({oldTag: 'v3.0.2', newTag: 'v4.0.2'})
+    await git('tag', 'v5.0.0')
+    expect(await release('2')).toMatchObject({oldTag: 'v5.0.0', newTag: 'v5.0.1'})
+  } finally {
+    await rm(temp, {recursive: true, force: true})
+  }
+}, 30_000)

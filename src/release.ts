@@ -54,7 +54,9 @@ export async function prepareRelease(inputs: ReleaseInputs, cwd: string, reposit
   if (!ownTag && (await git('ls-remote', '--exit-code', 'origin', branch)).split(/\s/)[0] !== head) throw new Error(`The ${releaseBranch} branch moved. Start a fresh run at its tip.`)
   const oldTag = (ownTag ? previous : latest) ?? ''
   const manifest = !ownTag && inputs.updateFiles ? await readManifest(cwd) : undefined
-  const newTag = ownTag ?? `v${bumpVersion(latest ?? manifest?.version ?? '0.0.0', bumpAmount)}`
+  // A package published without a tag has a manifest ahead of the latest tag. Bumping the tag would release an older version.
+  const current = manifest && (!latest || semver.gt(manifest.version, latest)) ? manifest.version : latest ?? '0.0.0'
+  const newTag = ownTag ?? `v${bumpVersion(current, bumpAmount)}`
   const newSemver = newTag.replace(/^v/, '')
   const [owner, name] = repository.split('/')
   const context = {repo: {owner, name, slug: repository, url}, oldTag, newTag}
